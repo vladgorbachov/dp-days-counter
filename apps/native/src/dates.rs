@@ -171,6 +171,32 @@ pub fn range_totals(start: NaiveDate, end: NaiveDate, days: &DpDays) -> (i32, i3
     (day_count, hours_sum)
 }
 
+/// Unbroken runs of consecutive logged days in [from, to]: (first, last, days, hours).
+pub fn dp_runs(from: NaiveDate, to: NaiveDate, days: &DpDays) -> Vec<(NaiveDate, NaiveDate, i32, i32)> {
+    let mut runs = Vec::new();
+    let mut cur: Option<(NaiveDate, NaiveDate, i32, i32)> = None;
+    let mut cursor = from;
+    while cursor <= to {
+        let hours = days.get(&format_key(cursor)).copied().unwrap_or(0);
+        if hours > 0 {
+            cur = Some(match cur {
+                Some((a, _, n, h)) => (a, cursor, n + 1, h + hours),
+                None => (cursor, cursor, 1, hours),
+            });
+        } else if let Some(run) = cur.take() {
+            runs.push(run);
+        }
+        match cursor.succ_opt() {
+            Some(next) => cursor = next,
+            None => break,
+        }
+    }
+    if let Some(run) = cur {
+        runs.push(run);
+    }
+    runs
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -198,5 +224,23 @@ mod tests {
         let (n, hours) = range_totals(start, end, &days);
         assert_eq!(n, 3);
         assert_eq!(hours, 32);
+    }
+
+    #[test]
+    fn runs_split_on_gaps() {
+        let mut days = DpDays::new();
+        for d in 22..=27 {
+            days.insert(format!("2026-11-{d}"), 15);
+        }
+        days.insert("2026-11-24".into(), 14);
+        for key in ["2026-11-29", "2026-11-30", "2026-12-01"] {
+            days.insert(key.into(), 16);
+        }
+        let from = NaiveDate::from_ymd_opt(2026, 11, 20).unwrap();
+        let to = NaiveDate::from_ymd_opt(2026, 12, 5).unwrap();
+        let runs = dp_runs(from, to, &days);
+        assert_eq!(runs.len(), 2);
+        assert_eq!((runs[0].2, runs[0].3), (6, 89));
+        assert_eq!((runs[1].2, runs[1].3), (3, 48));
     }
 }

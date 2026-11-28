@@ -19,9 +19,6 @@ pub struct AppSettings {
     pub last_update_check: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub auto_update_check: Option<bool>,
-    /// Saved contract periods (the logbook list): [start, end] as YYYY-MM-DD.
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub periods: Vec<[String; 2]>,
 }
 
 impl Default for AppSettings {
@@ -30,7 +27,6 @@ impl Default for AppSettings {
             theme: "light".to_string(),
             last_update_check: None,
             auto_update_check: None,
-            periods: Vec::new(),
         }
     }
 }
@@ -179,21 +175,10 @@ fn parse_settings(value: &Value) -> Option<AppSettings> {
         Some(Value::Bool(b)) => Some(*b),
         Some(_) => return None,
     };
-    let mut periods = Vec::new();
-    if let Some(Value::Array(items)) = obj.get("periods") {
-        for item in items {
-            if let Some(pair) = item.as_array() {
-                if let (Some(Value::String(a)), Some(Value::String(b))) = (pair.first(), pair.get(1)) {
-                    periods.push([a.clone(), b.clone()]);
-                }
-            }
-        }
-    }
     Some(AppSettings {
         theme: theme.to_string(),
         last_update_check,
         auto_update_check,
-        periods,
     })
 }
 

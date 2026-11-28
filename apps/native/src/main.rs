@@ -339,18 +339,15 @@ fn bind_callbacks(ui: &AppWindow, state: &Arc<Mutex<AppState>>) {
     {
         let ui_weak = ui.as_weak();
         let state = state.clone();
-        ui.on_period_selected(move |i| {
+        ui.on_clear_period(move || {
             if let Some(ui) = ui_weak.upgrade() {
-                select_period(&ui, &state, i as usize);
-            }
-        });
-    }
-    {
-        let ui_weak = ui.as_weak();
-        let state = state.clone();
-        ui.on_period_removed(move |i| {
-            if let Some(ui) = ui_weak.upgrade() {
-                remove_period(&ui, &state, i as usize);
+                {
+                    let mut s = state.lock().unwrap();
+                    s.start = None;
+                    s.end = None;
+                    s.ctrl_anchor = None;
+                }
+                refresh(&ui, &state);
             }
         });
     }
@@ -466,7 +463,6 @@ fn pick_date(ui: &AppWindow, state: &Arc<Mutex<AppState>>, key: &str) {
         }
     };
     ui.set_picker_open(false);
-    record_period(state);
     refresh(ui, state);
     if swapped {
         show_toast(ui, state, "Start date was after end date — range swapped.");
@@ -704,7 +700,7 @@ fn refresh(ui: &AppWindow, state: &Arc<Mutex<AppState>>) {
     let today = dates::today();
     let cells = dates::month_grid(s.year, s.month, today, &s.days);
     ui.set_days(to_model(&cells, s.start, s.end));
-    ui.set_periods(periods_model(&s));
+    ui.set_periods(logbook_model(&s));
     ui.set_month_title(SharedString::from(dates::month_name(s.month)));
     ui.set_year_label(SharedString::from(s.year.to_string()));
     ui.set_start_label(SharedString::from(
@@ -822,47 +818,19 @@ fn plural(n: i32, one: &str, many: &str) -> String {
     format!("{} {}", n, if n == 1 { one } else { many })
 }
 
-/// Saved periods, sorted by start date, with totals recomputed from the journal.
-fn sorted_periods(s: &AppState) -> Vec<(NaiveDate, NaiveDate)> {
-    let mut v: Vec<(NaiveDate, NaiveDate)> = s
-        .settings
-        .periods
-        .iter()
-        .filter_map(|p| Some((dates::parse_key(&p[0])?, dates::parse_key(&p[1])?)))
-        .collect();
-    v.sort();
-    v
-}
-
-fn periods_model(s: &AppState) -> ModelRc<PeriodRow> {
-    let rows: Vec<PeriodRow> = sorted_periods(s)
-        .into_iter()
-        .map(|(a, b)| {
-            let (days, hours) = dates::range_totals(a, b, &s.days);
-            PeriodRow {
-                range: SharedString::from(format!("{} - {}", dmy(a), dmy(b))),
+/// Logbook lines: every unbroken run of logged DP days inside the selected period.
+fn logbook_model(s: &AppState) -> ModelRc<PeriodRow> {
+    let mut rows: Vec<PeriodRow> = Vec::new();
+    if let (Some(a), Some(b)) = (s.start, s.end) {
+        for (from, to, days, hours) in dates::dp_runs(a.min(b), a.max(b), &s.days) {
+            rows.push(PeriodRow {
+                range: SharedString::from(format!("{} - {}", dmy(from), dmy(to))),
                 days: SharedString::from(plural(days, "day", "days")),
                 hours: SharedString::from(plural(hours, "hour", "hours")),
-            }
-        })
-        .collect();
-    ModelRc::new(VecModel::from(rows))
-}
-
-/// Store the current start/end as a logbook entry (no duplicates).
-fn record_period(state: &Arc<Mutex<AppState>>) {
-    let mut s = state.lock().unwrap();
-    let (Some(a), Some(b)) = (s.start, s.end) else {
-        return;
-    };
-    let (a, b) = if a <= b { (a, b) } else { (b, a) };
-    let pair = [dates::format_key(a), dates::format_key(b)];
-    if !s.settings.periods.contains(&pair) {
-        s.settings.periods.push(pair);
-        if let Err(err) = storage::save_settings(&s.paths.settings, &s.settings) {
-            eprintln!("{err}");
+            });
         }
     }
+    ModelRc::new(VecModel::from(rows))
 }
 
 /// Ctrl+click: first click sets the start, second the end; the period is calculated and saved.
@@ -888,37 +856,6 @@ fn ctrl_pick(ui: &AppWindow, state: &Arc<Mutex<AppState>>, key: &str) {
         }
     };
     if done {
-        record_period(state);
-    }
-    refresh(ui, state);
-}
-
-fn select_period(ui: &AppWindow, state: &Arc<Mutex<AppState>>, index: usize) {
-    {
-        let mut s = state.lock().unwrap();
-        let Some((a, b)) = sorted_periods(&s).get(index).copied() else {
-            return;
-        };
-        s.start = Some(a);
-        s.end = Some(b);
-        s.ctrl_anchor = None;
-        s.year = a.year();
-        s.month = a.month();
-    }
-    refresh(ui, state);
-}
-
-fn remove_period(ui: &AppWindow, state: &Arc<Mutex<AppState>>, index: usize) {
-    {
-        let mut s = state.lock().unwrap();
-        let Some((a, b)) = sorted_periods(&s).get(index).copied() else {
-            return;
-        };
-        let pair = [dates::format_key(a), dates::format_key(b)];
-        s.settings.periods.retain(|p| *p != pair);
-        if let Err(err) = storage::save_settings(&s.paths.settings, &s.settings) {
-            eprintln!("{err}");
         }
-    }
     refresh(ui, state);
 }

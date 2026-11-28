@@ -19,7 +19,7 @@ On the Windows PC:
 SHA-256 of this Setup:
 
 ```
-738e6d0c66e8e99077621264c855ee99dc2161b86bd47dd7792e3fd651df332c
+f5623a57c750fe43ae9a1341037241c7fbbef6942ca0da6d6adf53e11aa2bda0
 ```
 
 ## Old Electron app — uninstall, keep JSON

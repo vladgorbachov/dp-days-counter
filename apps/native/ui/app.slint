@@ -213,6 +213,9 @@ export component AppWindow inherits Window {
     in-out property <bool> settings-open: false;
     in-out property <bool> hours-open: false;
     in-out property <bool> picker-open: false;
+    changed hours-open => { if (!hours-open) { keys.focus(); } }
+    changed settings-open => { if (!settings-open) { keys.focus(); } }
+    changed picker-open => { if (!picker-open) { keys.focus(); } }
     in-out property <bool> auto-check: true;
     in-out property <string> hours-date-label: "";
     in-out property <int> hours-draft: 0;
@@ -315,8 +318,7 @@ export component AppWindow inherits Window {
     callback go-today();
     callback day-clicked(string);
     callback day-ctrl-clicked(string);
-    callback period-selected(int);
-    callback period-removed(int);
+    callback clear-period();
     callback save-hours();
     callback cancel-hours();
     callback bump-hours(int);
@@ -362,9 +364,13 @@ export component AppWindow inherits Window {
         height: 100%;
         key-pressed(event) => {
             if (event.text == Key.Escape) {
-                settings-open = false;
-                hours-open = false;
-                picker-open = false;
+                if (settings-open || hours-open || picker-open) {
+                    settings-open = false;
+                    hours-open = false;
+                    picker-open = false;
+                } else {
+                    clear-period();
+                }
                 accept
             } else if (hours-open && (event.text == Key.Return)) {
                 save-hours();
@@ -382,6 +388,15 @@ export component AppWindow inherits Window {
                 accept
             } else {
                 reject
+            }
+        }
+
+        TouchArea {
+            width: 100%;
+            height: 100%;
+            clicked => {
+                keys.focus();
+                clear-period();
             }
         }
 
@@ -501,12 +516,22 @@ export component AppWindow inherits Window {
                     spacing: 0;
                     padding-top: 8px;
 
-                    Text {
-                        text: "PERIOD";
-                        font-size: 13px;
-                        letter-spacing: 1.8px;
-                        color: mute;
-                        height: 20px;
+                    HorizontalLayout {
+                        height: 22px;
+                        vertical-stretch: 0;
+                        Text {
+                            text: "PERIOD";
+                            font-size: 13px;
+                            letter-spacing: 1.8px;
+                            color: mute;
+                            vertical-alignment: center;
+                        }
+                        Rectangle { horizontal-stretch: 1; }
+                        if start-label != "" || end-label != "": Chip {
+                            label: "CLEAR  (Esc)";
+                            ink: ink;
+                            clicked => { clear-period(); }
+                        }
                     }
                     Rectangle { height: 16px; vertical-stretch: 0; }
 
@@ -628,9 +653,6 @@ export component AppWindow inherits Window {
                             y: i * 50px;
                             width: parent.width;
                             height: 50px;
-                            TouchArea {
-                                clicked => { period-selected(i); }
-                            }
                             VerticalLayout {
                                 alignment: center;
                                 spacing: 2px;
@@ -643,18 +665,6 @@ export component AppWindow inherits Window {
                                     text: p.days + "   " + p.hours;
                                     font-size: 15px;
                                     color: mute;
-                                }
-                            }
-                            TouchArea {
-                                x: parent.width - 36px;
-                                width: 36px;
-                                clicked => { period-removed(i); }
-                                Text {
-                                    text: "×";
-                                    font-size: 22px;
-                                    color: mute;
-                                    horizontal-alignment: center;
-                                    vertical-alignment: center;
                                 }
                             }
                         }
