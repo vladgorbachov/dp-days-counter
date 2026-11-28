@@ -1,0 +1,1143 @@
+import "./LiberationSans-Regular.ttf";
+import "./LiberationSans-Bold.ttf";
+
+export struct DayCell {
+    day: int,
+    hours: int,
+    logged: bool,
+    today: bool,
+    empty: bool,
+    key: string,
+    in-range: bool,
+    edge: bool,
+}
+
+export struct PeriodRow {
+    range: string,
+    days: string,
+    hours: string,
+}
+
+component Hairline inherits Rectangle {
+    in property <color> rule;
+    height: 1px;
+    background: root.rule;
+}
+
+component Chip inherits Rectangle {
+    in property <string> label;
+    in property <color> ink;
+    callback clicked <=> area.clicked;
+
+    width: label-text.preferred-width;
+    height: 24px;
+    vertical-stretch: 0;
+    horizontal-stretch: 0;
+    background: transparent;
+
+    label-text := Text {
+        x: 0px;
+        y: 0px;
+        text: label;
+        font-size: 13px;
+        letter-spacing: 1.2px;
+        color: ink;
+    }
+    Rectangle {
+        x: 0px;
+        y: 20px;
+        height: 1px;
+        width: label-text.preferred-width;
+        background: ink;
+    }
+    area := TouchArea {}
+}
+
+component DayTile inherits Rectangle {
+    in property <DayCell> cell;
+    in property <color> ink;
+    in property <color> mute;
+    in property <color> accent;
+    in property <color> halo;
+    in property <color> strong;
+    in property <bool> compact: false;
+    callback clicked();
+    callback ctrl-clicked();
+
+    background: transparent;
+    clip: false;
+    min-width: compact ? 30px : 40px;
+    horizontal-stretch: 1;
+    vertical-stretch: 1;
+
+    property <bool> ctrl-down: false;
+
+    // Selected period: neon glow.
+    if cell.in-range && !cell.empty: Rectangle {
+        x: compact ? 0px : -6px;
+        y: 0px;
+        width: parent.width + (compact ? 0px : 12px);
+        height: parent.height;
+        background: accent.with-alpha(cell.edge ? 0.30 : 0.14);
+        border-width: cell.edge ? 2px : 1px;
+        border-color: accent;
+        border-radius: 6px;
+        drop-shadow-blur: compact ? 0px : (cell.edge ? 22px : 14px);
+        drop-shadow-color: accent.with-alpha(cell.edge ? 0.9 : 0.55);
+    }
+
+    // Today: soft halo.
+    if cell.today && !cell.empty: Rectangle {
+        x: compact ? 0px : -6px;
+        y: 0px;
+        width: parent.width + (compact ? 0px : 12px);
+        height: parent.height;
+        background: halo.with-alpha(0.10);
+        border-width: 1px;
+        border-color: halo.with-alpha(0.85);
+        border-radius: 6px;
+        drop-shadow-blur: compact ? 0px : 18px;
+        drop-shadow-color: halo.with-alpha(0.65);
+    }
+
+    area := TouchArea {
+        enabled: !cell.empty;
+        mouse-cursor: cell.empty ? MouseCursor.default : MouseCursor.pointer;
+        pointer-event(event) => {
+            if (event.kind == PointerEventKind.down) {
+                root.ctrl-down = event.modifiers.control;
+            }
+        }
+        clicked => {
+            if (root.ctrl-down) {
+                root.ctrl-clicked();
+            } else {
+                root.clicked();
+            }
+        }
+    }
+
+    VerticalLayout {
+        padding-top: compact ? 2px : 8px;
+        padding-right: compact ? 2px : 8px;
+        spacing: compact ? 1px : 3px;
+        alignment: start;
+
+        HorizontalLayout {
+            spacing: compact ? 3px : 8px;
+            alignment: start;
+            Text {
+                text: cell.empty ? " " : (cell.day + "");
+                font-size: compact ? 14px : 26px;
+                color: cell.in-range ? strong : ink;
+                font-weight: cell.today ? 700 : 400;
+                horizontal-stretch: 0;
+            }
+            Text {
+                visible: cell.logged;
+                text: cell.hours + " h";
+                font-size: compact ? 9px : 15px;
+                color: cell.in-range ? strong : mute;
+                vertical-alignment: bottom;
+            }
+        }
+        Rectangle {
+            height: 1px;
+            width: compact ? 14px : 26px;
+            background: ink;
+            visible: cell.logged;
+        }
+    }
+}
+
+component DayGrid inherits Rectangle {
+    in property <[DayCell]> days;
+    in property <color> ink;
+    in property <color> mute;
+    in property <color> accent;
+    in property <color> halo;
+    in property <color> strong;
+    in property <bool> compact: false;
+    callback day-clicked(string);
+    callback day-ctrl-clicked(string);
+
+    property <length> gap-x: compact ? 8px : 32px;
+    property <length> gap-y: compact ? 2px : 14px;
+    property <length> cw: (self.width - 6 * gap-x) / 7;
+    property <length> rh: (self.height - 5 * gap-y) / 6;
+    background: transparent;
+    vertical-stretch: 1;
+    horizontal-stretch: 1;
+
+    for i in 42: DayTile {
+        x: mod(i, 7) * (root.cw + root.gap-x);
+        y: floor(i / 7) * (root.rh + root.gap-y);
+        width: root.cw;
+        height: root.rh;
+        compact: root.compact;
+        cell: root.days[i];
+        ink: root.ink;
+        mute: root.mute;
+        accent: root.accent;
+        halo: root.halo;
+        strong: root.strong;
+        clicked => { root.day-clicked(root.days[i].key); }
+        ctrl-clicked => { root.day-ctrl-clicked(root.days[i].key); }
+    }
+}
+
+export component AppWindow inherits Window {
+    title: "DP Days Counter";
+    no-frame: true;
+    preferred-width: 1280px;
+    preferred-height: 800px;
+    min-width: 640px;
+    min-height: 400px;
+    background: bg;
+    default-font-family: "Liberation Sans";
+    default-font-size: 18px;
+    icon: @image-url("dp-mark-dark.svg");
+    forward-focus: keys;
+
+    in-out property <bool> dark: false;
+    in-out property <string> month-title: "November";
+    in-out property <string> year-label: "2026";
+    in-out property <string> start-label: "";
+    in-out property <string> end-label: "";
+    in-out property <string> period-days: "0";
+    in-out property <string> period-hours: "0";
+    in-out property <string> month-hours: "0";
+    in-out property <string> month-days: "0";
+    in-out property <string> toast-text: "";
+    in-out property <bool> toast-visible: false;
+    in-out property <bool> settings-open: false;
+    in-out property <bool> hours-open: false;
+    in-out property <bool> picker-open: false;
+    in-out property <bool> auto-check: true;
+    in-out property <string> hours-date-label: "";
+    in-out property <int> hours-draft: 0;
+    in-out property <[PeriodRow]> periods: [];
+    in-out property <string> settings-note: "Data stays local.";
+    in-out property <string> update-action: "";
+    in-out property <string> picker-title: "Start";
+    in-out property <string> picker-month-title: "";
+    in-out property <[DayCell]> days: [
+        { day: 0, hours: 0, logged: false, today: false, empty: true, key: "", in-range: false, edge: false },
+        { day: 0, hours: 0, logged: false, today: false, empty: true, key: "", in-range: false, edge: false },
+        { day: 0, hours: 0, logged: false, today: false, empty: true, key: "", in-range: false, edge: false },
+        { day: 0, hours: 0, logged: false, today: false, empty: true, key: "", in-range: false, edge: false },
+        { day: 0, hours: 0, logged: false, today: false, empty: true, key: "", in-range: false, edge: false },
+        { day: 0, hours: 0, logged: false, today: false, empty: true, key: "", in-range: false, edge: false },
+        { day: 0, hours: 0, logged: false, today: false, empty: true, key: "", in-range: false, edge: false },
+        { day: 0, hours: 0, logged: false, today: false, empty: true, key: "", in-range: false, edge: false },
+        { day: 0, hours: 0, logged: false, today: false, empty: true, key: "", in-range: false, edge: false },
+        { day: 0, hours: 0, logged: false, today: false, empty: true, key: "", in-range: false, edge: false },
+        { day: 0, hours: 0, logged: false, today: false, empty: true, key: "", in-range: false, edge: false },
+        { day: 0, hours: 0, logged: false, today: false, empty: true, key: "", in-range: false, edge: false },
+        { day: 0, hours: 0, logged: false, today: false, empty: true, key: "", in-range: false, edge: false },
+        { day: 0, hours: 0, logged: false, today: false, empty: true, key: "", in-range: false, edge: false },
+        { day: 0, hours: 0, logged: false, today: false, empty: true, key: "", in-range: false, edge: false },
+        { day: 0, hours: 0, logged: false, today: false, empty: true, key: "", in-range: false, edge: false },
+        { day: 0, hours: 0, logged: false, today: false, empty: true, key: "", in-range: false, edge: false },
+        { day: 0, hours: 0, logged: false, today: false, empty: true, key: "", in-range: false, edge: false },
+        { day: 0, hours: 0, logged: false, today: false, empty: true, key: "", in-range: false, edge: false },
+        { day: 0, hours: 0, logged: false, today: false, empty: true, key: "", in-range: false, edge: false },
+        { day: 0, hours: 0, logged: false, today: false, empty: true, key: "", in-range: false, edge: false },
+        { day: 0, hours: 0, logged: false, today: false, empty: true, key: "", in-range: false, edge: false },
+        { day: 0, hours: 0, logged: false, today: false, empty: true, key: "", in-range: false, edge: false },
+        { day: 0, hours: 0, logged: false, today: false, empty: true, key: "", in-range: false, edge: false },
+        { day: 0, hours: 0, logged: false, today: false, empty: true, key: "", in-range: false, edge: false },
+        { day: 0, hours: 0, logged: false, today: false, empty: true, key: "", in-range: false, edge: false },
+        { day: 0, hours: 0, logged: false, today: false, empty: true, key: "", in-range: false, edge: false },
+        { day: 0, hours: 0, logged: false, today: false, empty: true, key: "", in-range: false, edge: false },
+        { day: 0, hours: 0, logged: false, today: false, empty: true, key: "", in-range: false, edge: false },
+        { day: 0, hours: 0, logged: false, today: false, empty: true, key: "", in-range: false, edge: false },
+        { day: 0, hours: 0, logged: false, today: false, empty: true, key: "", in-range: false, edge: false },
+        { day: 0, hours: 0, logged: false, today: false, empty: true, key: "", in-range: false, edge: false },
+        { day: 0, hours: 0, logged: false, today: false, empty: true, key: "", in-range: false, edge: false },
+        { day: 0, hours: 0, logged: false, today: false, empty: true, key: "", in-range: false, edge: false },
+        { day: 0, hours: 0, logged: false, today: false, empty: true, key: "", in-range: false, edge: false },
+        { day: 0, hours: 0, logged: false, today: false, empty: true, key: "", in-range: false, edge: false },
+        { day: 0, hours: 0, logged: false, today: false, empty: true, key: "", in-range: false, edge: false },
+        { day: 0, hours: 0, logged: false, today: false, empty: true, key: "", in-range: false, edge: false },
+        { day: 0, hours: 0, logged: false, today: false, empty: true, key: "", in-range: false, edge: false },
+        { day: 0, hours: 0, logged: false, today: false, empty: true, key: "", in-range: false, edge: false },
+        { day: 0, hours: 0, logged: false, today: false, empty: true, key: "", in-range: false, edge: false },
+        { day: 0, hours: 0, logged: false, today: false, empty: true, key: "", in-range: false, edge: false },
+    ];
+    in-out property <[DayCell]> picker-days: [
+        { day: 0, hours: 0, logged: false, today: false, empty: true, key: "", in-range: false, edge: false },
+        { day: 0, hours: 0, logged: false, today: false, empty: true, key: "", in-range: false, edge: false },
+        { day: 0, hours: 0, logged: false, today: false, empty: true, key: "", in-range: false, edge: false },
+        { day: 0, hours: 0, logged: false, today: false, empty: true, key: "", in-range: false, edge: false },
+        { day: 0, hours: 0, logged: false, today: false, empty: true, key: "", in-range: false, edge: false },
+        { day: 0, hours: 0, logged: false, today: false, empty: true, key: "", in-range: false, edge: false },
+        { day: 0, hours: 0, logged: false, today: false, empty: true, key: "", in-range: false, edge: false },
+        { day: 0, hours: 0, logged: false, today: false, empty: true, key: "", in-range: false, edge: false },
+        { day: 0, hours: 0, logged: false, today: false, empty: true, key: "", in-range: false, edge: false },
+        { day: 0, hours: 0, logged: false, today: false, empty: true, key: "", in-range: false, edge: false },
+        { day: 0, hours: 0, logged: false, today: false, empty: true, key: "", in-range: false, edge: false },
+        { day: 0, hours: 0, logged: false, today: false, empty: true, key: "", in-range: false, edge: false },
+        { day: 0, hours: 0, logged: false, today: false, empty: true, key: "", in-range: false, edge: false },
+        { day: 0, hours: 0, logged: false, today: false, empty: true, key: "", in-range: false, edge: false },
+        { day: 0, hours: 0, logged: false, today: false, empty: true, key: "", in-range: false, edge: false },
+        { day: 0, hours: 0, logged: false, today: false, empty: true, key: "", in-range: false, edge: false },
+        { day: 0, hours: 0, logged: false, today: false, empty: true, key: "", in-range: false, edge: false },
+        { day: 0, hours: 0, logged: false, today: false, empty: true, key: "", in-range: false, edge: false },
+        { day: 0, hours: 0, logged: false, today: false, empty: true, key: "", in-range: false, edge: false },
+        { day: 0, hours: 0, logged: false, today: false, empty: true, key: "", in-range: false, edge: false },
+        { day: 0, hours: 0, logged: false, today: false, empty: true, key: "", in-range: false, edge: false },
+        { day: 0, hours: 0, logged: false, today: false, empty: true, key: "", in-range: false, edge: false },
+        { day: 0, hours: 0, logged: false, today: false, empty: true, key: "", in-range: false, edge: false },
+        { day: 0, hours: 0, logged: false, today: false, empty: true, key: "", in-range: false, edge: false },
+        { day: 0, hours: 0, logged: false, today: false, empty: true, key: "", in-range: false, edge: false },
+        { day: 0, hours: 0, logged: false, today: false, empty: true, key: "", in-range: false, edge: false },
+        { day: 0, hours: 0, logged: false, today: false, empty: true, key: "", in-range: false, edge: false },
+        { day: 0, hours: 0, logged: false, today: false, empty: true, key: "", in-range: false, edge: false },
+        { day: 0, hours: 0, logged: false, today: false, empty: true, key: "", in-range: false, edge: false },
+        { day: 0, hours: 0, logged: false, today: false, empty: true, key: "", in-range: false, edge: false },
+        { day: 0, hours: 0, logged: false, today: false, empty: true, key: "", in-range: false, edge: false },
+        { day: 0, hours: 0, logged: false, today: false, empty: true, key: "", in-range: false, edge: false },
+        { day: 0, hours: 0, logged: false, today: false, empty: true, key: "", in-range: false, edge: false },
+        { day: 0, hours: 0, logged: false, today: false, empty: true, key: "", in-range: false, edge: false },
+        { day: 0, hours: 0, logged: false, today: false, empty: true, key: "", in-range: false, edge: false },
+        { day: 0, hours: 0, logged: false, today: false, empty: true, key: "", in-range: false, edge: false },
+        { day: 0, hours: 0, logged: false, today: false, empty: true, key: "", in-range: false, edge: false },
+        { day: 0, hours: 0, logged: false, today: false, empty: true, key: "", in-range: false, edge: false },
+        { day: 0, hours: 0, logged: false, today: false, empty: true, key: "", in-range: false, edge: false },
+        { day: 0, hours: 0, logged: false, today: false, empty: true, key: "", in-range: false, edge: false },
+        { day: 0, hours: 0, logged: false, today: false, empty: true, key: "", in-range: false, edge: false },
+        { day: 0, hours: 0, logged: false, today: false, empty: true, key: "", in-range: false, edge: false },
+    ];
+
+    callback prev-month();
+    callback next-month();
+    callback go-today();
+    callback day-clicked(string);
+    callback day-ctrl-clicked(string);
+    callback period-selected(int);
+    callback period-removed(int);
+    callback save-hours();
+    callback cancel-hours();
+    callback bump-hours(int);
+    callback open-start-picker();
+    callback open-end-picker();
+    callback picker-day-clicked(string);
+    callback picker-prev();
+    callback picker-next();
+    callback clear-start();
+    callback clear-end();
+    callback toggle-theme();
+    callback backup();
+    callback restore();
+    callback open-settings();
+    callback close-settings();
+    callback toggle-auto-check();
+    callback check-now();
+    callback download-update();
+    callback request-minimize();
+    callback request-maximize();
+    callback request-close();
+
+    property <color> bg: dark ? #322e28 : #f6f3ec;
+    property <color> ink: dark ? #f6f3ec : #111110;
+    property <color> mute: dark ? #b6b0a5 : #6d6a63;
+    property <color> accent: dark ? #3df2d0 : #00a88f;
+    property <color> strong: dark ? #ffffff : #000000;
+    property <color> halo: dark ? #ffb347 : #e8890c;
+    property <color> rule: dark ? #564f46 : #ddd8cc;
+
+    property <float> ui-scale: root.width / 1280px;
+
+    scaler := Rectangle {
+        x: 0px;
+        y: 0px;
+        width: 1280px;
+        height: root.height / ui-scale;
+        transform-scale: ui-scale;
+        transform-origin: { x: 0px, y: 0px };
+
+    keys := FocusScope {
+        width: 100%;
+        height: 100%;
+        key-pressed(event) => {
+            if (event.text == Key.Escape) {
+                settings-open = false;
+                hours-open = false;
+                picker-open = false;
+                accept
+            } else if (hours-open && (event.text == Key.Return)) {
+                save-hours();
+                accept
+            } else if (settings-open || hours-open || picker-open) {
+                reject
+            } else if (event.text == Key.LeftArrow) {
+                prev-month();
+                accept
+            } else if (event.text == Key.RightArrow) {
+                next-month();
+                accept
+            } else if (event.text == "t" || event.text == "T") {
+                go-today();
+                accept
+            } else {
+                reject
+            }
+        }
+
+        VerticalLayout {
+            width: 100%;
+            height: 100%;
+            spacing: 0;
+            padding: 0;
+            title-bar := Rectangle {
+                height: 64px;
+                vertical-stretch: 0;
+                background: bg;
+
+                HorizontalLayout {
+                    padding-left: 24px;
+                    padding-right: 8px;
+                    spacing: 0;
+                    alignment: stretch;
+
+                    WindowMoveArea {
+                        horizontal-stretch: 0;
+                        min-width: 320px;
+                        TouchArea {
+                            double-clicked => { request-maximize(); }
+                            HorizontalLayout {
+                                alignment: start;
+                                spacing: 14px;
+                                Text {
+                                    text: "dp";
+                                    font-size: 32px;
+                                    font-weight: 500;
+                                    letter-spacing: -1.28px;
+                                    color: ink;
+                                    vertical-alignment: center;
+                                }
+                                Text {
+                                    text: "days counter";
+                                    font-size: 16px;
+                                    letter-spacing: 3.2px;
+                                    color: ink;
+                                    vertical-alignment: center;
+                                }
+                            }
+                        }
+                    }
+
+                    Rectangle { horizontal-stretch: 1; }
+
+                    HorizontalLayout {
+                        alignment: end;
+                        spacing: 0;
+                        horizontal-stretch: 0;
+
+                        TouchArea {
+                            width: 56px;
+                            height: 64px;
+                            clicked => { toggle-theme(); }
+                            Text {
+                                text: "◐";
+                                font-size: 22px;
+                                color: ink;
+                                horizontal-alignment: center;
+                                vertical-alignment: center;
+                            }
+                        }
+                        TouchArea {
+                            width: 56px;
+                            height: 64px;
+                            clicked => { request-minimize(); }
+                            Text {
+                                text: "─";
+                                font-size: 24px;
+                                color: ink;
+                                horizontal-alignment: center;
+                                vertical-alignment: center;
+                            }
+                        }
+                        TouchArea {
+                            width: 56px;
+                            height: 64px;
+                            clicked => { request-maximize(); }
+                            Text {
+                                text: "□";
+                                font-size: 24px;
+                                color: ink;
+                                horizontal-alignment: center;
+                                vertical-alignment: center;
+                            }
+                        }
+                        TouchArea {
+                            width: 56px;
+                            height: 64px;
+                            clicked => { request-close(); }
+                            Text {
+                                text: "×";
+                                font-size: 24px;
+                                color: ink;
+                                horizontal-alignment: center;
+                                vertical-alignment: center;
+                            }
+                        }
+                    }
+                }
+            }
+
+            HorizontalLayout {
+                padding-left: 24px;
+                padding-right: 24px;
+                padding-bottom: 16px;
+                spacing: 32px;
+                vertical-stretch: 1;
+                width: 100%;
+
+                VerticalLayout {
+                    width: 420px;
+                    horizontal-stretch: 0;
+                    spacing: 0;
+                    padding-top: 8px;
+
+                    Text {
+                        text: "PERIOD";
+                        font-size: 13px;
+                        letter-spacing: 1.8px;
+                        color: mute;
+                        height: 20px;
+                    }
+                    Rectangle { height: 16px; vertical-stretch: 0; }
+
+                    Text {
+                        text: "START";
+                        font-size: 13px;
+                        letter-spacing: 1.8px;
+                        color: mute;
+                        height: 20px;
+                    }
+                    Rectangle { height: 6px; vertical-stretch: 0; }
+                    TouchArea {
+                        height: 38px;
+                        vertical-stretch: 0;
+                        clicked => { open-start-picker(); }
+                        pointer-event(event) => {
+                            if (event.kind == PointerEventKind.up && event.button == PointerEventButton.right) {
+                                clear-start();
+                            }
+                        }
+                        VerticalLayout {
+                            spacing: 6px;
+                            Text {
+                                text: start-label == "" ? " " : start-label;
+                                font-size: 22px;
+                                color: ink;
+                                height: 32px;
+                            }
+                            Hairline { rule: ink; }
+                        }
+                    }
+
+                    Rectangle { height: 16px; vertical-stretch: 0; }
+
+                    Text {
+                        text: "END";
+                        font-size: 13px;
+                        letter-spacing: 1.8px;
+                        color: mute;
+                        height: 20px;
+                    }
+                    Rectangle { height: 6px; vertical-stretch: 0; }
+                    TouchArea {
+                        height: 38px;
+                        vertical-stretch: 0;
+                        clicked => { open-end-picker(); }
+                        pointer-event(event) => {
+                            if (event.kind == PointerEventKind.up && event.button == PointerEventButton.right) {
+                                clear-end();
+                            }
+                        }
+                        VerticalLayout {
+                            spacing: 6px;
+                            Text {
+                                text: end-label == "" ? " " : end-label;
+                                font-size: 22px;
+                                color: ink;
+                                height: 32px;
+                            }
+                            Hairline { rule: ink; }
+                        }
+                    }
+
+                    Rectangle { height: 18px; vertical-stretch: 0; }
+
+                    HorizontalLayout {
+                        spacing: 28px;
+                        vertical-stretch: 0;
+                        height: 112px;
+
+                        VerticalLayout {
+                            spacing: 8px;
+                            Text {
+                                text: period-days;
+                                font-size: 72px;
+                                font-weight: 500;
+                                color: ink;
+                                height: 80px;
+                            }
+                            Text {
+                                text: "days";
+                                font-size: 13px;
+                                letter-spacing: 1.8px;
+                                color: mute;
+                                height: 20px;
+                            }
+                        }
+                        VerticalLayout {
+                            spacing: 8px;
+                            Text {
+                                text: period-hours;
+                                font-size: 72px;
+                                font-weight: 500;
+                                color: ink;
+                                height: 80px;
+                            }
+                            Text {
+                                text: "hours";
+                                font-size: 13px;
+                                letter-spacing: 1.8px;
+                                color: mute;
+                                height: 20px;
+                            }
+                        }
+                    }
+
+                    Rectangle { height: 14px; vertical-stretch: 0; }
+                    Text {
+                        text: "LOGBOOK";
+                        font-size: 13px;
+                        letter-spacing: 1.8px;
+                        color: mute;
+                        height: 20px;
+                    }
+                    Flickable {
+                        vertical-stretch: 1;
+                        viewport-height: periods.length * 50px;
+                        for p[i] in periods: Rectangle {
+                            y: i * 50px;
+                            width: parent.width;
+                            height: 50px;
+                            TouchArea {
+                                clicked => { period-selected(i); }
+                            }
+                            VerticalLayout {
+                                alignment: center;
+                                spacing: 2px;
+                                Text {
+                                    text: p.range;
+                                    font-size: 17px;
+                                    color: ink;
+                                }
+                                Text {
+                                    text: p.days + "   " + p.hours;
+                                    font-size: 15px;
+                                    color: mute;
+                                }
+                            }
+                            TouchArea {
+                                x: parent.width - 36px;
+                                width: 36px;
+                                clicked => { period-removed(i); }
+                                Text {
+                                    text: "×";
+                                    font-size: 22px;
+                                    color: mute;
+                                    horizontal-alignment: center;
+                                    vertical-alignment: center;
+                                }
+                            }
+                        }
+                    }
+
+                    TouchArea {
+                        height: 28px;
+                        vertical-stretch: 0;
+                        clicked => { open-settings(); }
+                        Text {
+                            text: "SETTINGS";
+                            font-size: 16px;
+                            letter-spacing: 1.6px;
+                            color: ink;
+                            vertical-alignment: center;
+                        }
+                    }
+                }
+
+                Rectangle {
+                  horizontal-stretch: 1;
+                  min-width: 756px;
+                  VerticalLayout {
+                    width: parent.width;
+                    height: parent.height;
+                    spacing: 0;
+
+                    HorizontalLayout {
+                        height: 96px;
+                        vertical-stretch: 0;
+                        spacing: 16px;
+                        alignment: end;
+
+                        TouchArea {
+                            clicked => { prev-month(); }
+                            width: 28px;
+                            height: 96px;
+                            Text {
+                                text: "‹";
+                                font-size: 22px;
+                                color: ink;
+                                vertical-alignment: bottom;
+                                horizontal-alignment: center;
+                            }
+                        }
+
+                        Text {
+                            text: month-title;
+                            font-size: 88px;
+                            font-weight: 500;
+                            letter-spacing: -4.4px;
+                            color: ink;
+                            horizontal-stretch: 1;
+                            height: 96px;
+                            vertical-alignment: bottom;
+                            overflow: elide;
+                        }
+
+                        Text {
+                            text: year-label;
+                            font-size: 22px;
+                            color: mute;
+                            vertical-alignment: bottom;
+                            height: 88px;
+                            horizontal-stretch: 0;
+                        }
+
+                        TouchArea {
+                            clicked => { go-today(); }
+                            height: 88px;
+                            Text {
+                                text: "TODAY";
+                                font-size: 13px;
+                                letter-spacing: 1.6px;
+                                color: ink;
+                                vertical-alignment: bottom;
+                            }
+                        }
+
+                        TouchArea {
+                            clicked => { next-month(); }
+                            width: 28px;
+                            height: 96px;
+                            Text {
+                                text: "›";
+                                font-size: 22px;
+                                color: ink;
+                                vertical-alignment: bottom;
+                                horizontal-alignment: center;
+                            }
+                        }
+                    }
+
+                    Rectangle { height: 16px; vertical-stretch: 0; }
+
+                    HorizontalLayout {
+                        height: 28px;
+                        vertical-stretch: 0;
+                        spacing: 32px;
+                        Text {
+                            text: "Mon";
+                            font-size: 18px;
+                            letter-spacing: 1.8px;
+                            color: mute;
+                            horizontal-stretch: 1;
+                        }
+                        Text {
+                            text: "Tue";
+                            font-size: 18px;
+                            letter-spacing: 1.8px;
+                            color: mute;
+                            horizontal-stretch: 1;
+                        }
+                        Text {
+                            text: "Wed";
+                            font-size: 18px;
+                            letter-spacing: 1.8px;
+                            color: mute;
+                            horizontal-stretch: 1;
+                        }
+                        Text {
+                            text: "Thu";
+                            font-size: 18px;
+                            letter-spacing: 1.8px;
+                            color: mute;
+                            horizontal-stretch: 1;
+                        }
+                        Text {
+                            text: "Fri";
+                            font-size: 18px;
+                            letter-spacing: 1.8px;
+                            color: mute;
+                            horizontal-stretch: 1;
+                        }
+                        Text {
+                            text: "Sat";
+                            font-size: 18px;
+                            letter-spacing: 1.8px;
+                            color: mute;
+                            horizontal-stretch: 1;
+                        }
+                        Text {
+                            text: "Sun";
+                            font-size: 18px;
+                            letter-spacing: 1.8px;
+                            color: mute;
+                            horizontal-stretch: 1;
+                        }
+                    }
+
+                    Rectangle { height: 10px; vertical-stretch: 0; }
+
+                    DayGrid {
+                        days: days;
+                        ink: ink;
+                        mute: mute;
+                        accent: accent;
+                        halo: halo;
+                        strong: strong;
+                        day-clicked(key) => { day-clicked(key); }
+                        day-ctrl-clicked(key) => { day-ctrl-clicked(key); }
+                    }
+
+                    HorizontalLayout {
+                        height: 28px;
+                        vertical-stretch: 0;
+                        spacing: 40px;
+                        padding-top: 8px;
+                        Text {
+                            text: "Month  " + month-hours + "  h";
+                            font-size: 18px;
+                            color: mute;
+                            vertical-alignment: center;
+                        }
+                        Text {
+                            text: month-days + "  days";
+                            font-size: 18px;
+                            color: mute;
+                            vertical-alignment: center;
+                        }
+                        Text {
+                            text: "← → month  ·  T today";
+                            font-size: 18px;
+                            color: mute;
+                            vertical-alignment: center;
+                        }
+                    }
+                }
+                }
+            }
+        }
+
+        if settings-open || hours-open || picker-open: Rectangle {
+            width: 100%;
+            height: 100%;
+            background: #00000000;
+
+            TouchArea {
+                clicked => {
+                    settings-open = false;
+                    hours-open = false;
+                    picker-open = false;
+                }
+            }
+
+            if settings-open: Rectangle {
+                x: parent.width - 420px;
+                y: 72px;
+                width: 400px;
+                height: parent.height - 88px;
+                background: bg;
+
+                HorizontalLayout {
+                    Rectangle { width: 1px; background: ink; }
+                    VerticalLayout {
+                        padding: 16px;
+                        alignment: start;
+                        spacing: 8px;
+                        Text {
+                            text: "Settings";
+                            font-size: 22px;
+                            font-weight: 500;
+                            color: ink;
+                            height: 28px;
+                        }
+                        Text {
+                            text: "Auto-check GitHub weekly";
+                            font-size: 13px;
+                            color: ink;
+                        }
+                        Chip {
+                            label: auto-check ? "ON" : "OFF";
+                            ink: ink;
+                            clicked => { toggle-auto-check(); }
+                        }
+                        Chip {
+                            label: "CHECK NOW";
+                            ink: ink;
+                            clicked => { check-now(); }
+                        }
+                        Text {
+                            text: settings-note;
+                            font-size: 12px;
+                            color: mute;
+                            wrap: word-wrap;
+                        }
+                        Chip {
+                            visible: update-action != "";
+                            label: update-action;
+                            ink: ink;
+                            clicked => { download-update(); }
+                        }
+                        Rectangle { height: 8px; }
+                        Text {
+                            text: "BACKUP";
+                            font-size: 10px;
+                            letter-spacing: 1.4px;
+                            color: mute;
+                            height: 14px;
+                        }
+                        Text {
+                            text: "Export dp_days.json and settings.json to a file you choose.";
+                            font-size: 12px;
+                            color: mute;
+                            wrap: word-wrap;
+                        }
+                        Chip {
+                            label: "BACKUP";
+                            ink: ink;
+                            clicked => { backup(); }
+                        }
+                        Rectangle { height: 8px; }
+                        Text {
+                            text: "RESTORE";
+                            font-size: 10px;
+                            letter-spacing: 1.4px;
+                            color: mute;
+                            height: 14px;
+                        }
+                        Text {
+                            text: "Pick that file. Local data is replaced after sanitize.";
+                            font-size: 12px;
+                            color: mute;
+                            wrap: word-wrap;
+                        }
+                        Chip {
+                            label: "RESTORE";
+                            ink: ink;
+                            clicked => { restore(); }
+                        }
+                        Rectangle { height: 8px; }
+                        Chip {
+                            label: "CLOSE";
+                            ink: ink;
+                            clicked => { close-settings(); }
+                        }
+                    }
+                }
+            }
+
+            if hours-open: Rectangle {
+                x: parent.width - 420px;
+                y: 72px;
+                width: 400px;
+                height: parent.height - 88px;
+                background: bg;
+
+                HorizontalLayout {
+                    Rectangle { width: 1px; background: ink; }
+                    VerticalLayout {
+                        padding: 16px;
+                        alignment: start;
+                        spacing: 10px;
+                        Text {
+                            text: "Hours";
+                            font-size: 22px;
+                            font-weight: 500;
+                            color: ink;
+                            height: 28px;
+                        }
+                        Text {
+                            text: hours-date-label;
+                            font-size: 13px;
+                            color: ink;
+                            wrap: word-wrap;
+                        }
+                        HorizontalLayout {
+                            spacing: 12px;
+                            alignment: center;
+                            height: 48px;
+                            TouchArea {
+                                width: 56px;
+                                clicked => { bump-hours(-1); }
+                                Text { text: "−"; font-size: 22px; color: ink; }
+                            }
+                            hours-input := TextInput {
+                                text: hours-draft + "";
+                                font-size: 40px;
+                                font-weight: 500;
+                                color: ink;
+                                horizontal-alignment: center;
+                                vertical-alignment: center;
+                                input-type: number;
+                                single-line: true;
+                                width: 80px;
+                                edited => {
+                                    hours-draft = min(24, max(0, self.text.to-float()));
+                                }
+                                accepted => { save-hours(); }
+                                init => {
+                                    self.focus();
+                                    self.select-all();
+                                }
+                            }
+                            TouchArea {
+                                width: 56px;
+                                clicked => { bump-hours(1); }
+                                Text { text: "+"; font-size: 22px; color: ink; }
+                            }
+                        }
+                        Text {
+                            text: "Type hours, Enter to save. 0–24, minimum 2 for a DP day";
+                            font-size: 12px;
+                            color: mute;
+                        }
+                        HorizontalLayout {
+                            spacing: 8px;
+                            height: 32px;
+                            vertical-stretch: 0;
+                            for h in [2, 3, 4, 6, 10, 12, 18, 24]: Rectangle {
+                                border-width: 1px;
+                                border-color: ink;
+                                background: hours-draft == h ? ink : transparent;
+                                TouchArea {
+                                    clicked => { hours-draft = h; save-hours(); }
+                                }
+                                Text {
+                                    text: h + "";
+                                    font-size: 14px;
+                                    color: hours-draft == h ? bg : ink;
+                                    horizontal-alignment: center;
+                                    vertical-alignment: center;
+                                }
+                            }
+                        }
+                        Chip {
+                            label: "SAVE";
+                            ink: ink;
+                            clicked => { save-hours(); }
+                        }
+                        Chip {
+                            label: "CANCEL";
+                            ink: ink;
+                            clicked => { cancel-hours(); }
+                        }
+                    }
+                }
+            }
+
+            if picker-open: Rectangle {
+                x: parent.width - 420px;
+                y: 72px;
+                width: 400px;
+                height: parent.height - 88px;
+                background: bg;
+
+                HorizontalLayout {
+                    Rectangle { width: 1px; background: ink; }
+                    VerticalLayout {
+                        padding: 16px;
+                        alignment: start;
+                        spacing: 8px;
+                        Text {
+                            text: picker-title;
+                            font-size: 22px;
+                            font-weight: 500;
+                            color: ink;
+                            height: 28px;
+                        }
+                        HorizontalLayout {
+                            height: 24px;
+                            TouchArea {
+                                clicked => { picker-prev(); }
+                                Text { text: "‹"; font-size: 14px; color: ink; }
+                            }
+                            Text {
+                                text: picker-month-title;
+                                font-size: 14px;
+                                color: ink;
+                                horizontal-stretch: 1;
+                                horizontal-alignment: center;
+                            }
+                            TouchArea {
+                                clicked => { picker-next(); }
+                                Text { text: "›"; font-size: 14px; color: ink; }
+                            }
+                        }
+                        HorizontalLayout {
+                            height: 16px;
+                            for label in ["M", "T", "W", "T", "F", "S", "S"]: Text {
+                                text: label;
+                                font-size: 10px;
+                                color: mute;
+                                horizontal-stretch: 1;
+                                horizontal-alignment: center;
+                            }
+                        }
+                        DayGrid {
+                            days: picker-days;
+                            ink: ink;
+                            mute: mute;
+                            accent: accent;
+                            halo: halo;
+                            strong: strong;
+                            compact: true;
+                            height: 6 * 36px + 5 * 2px;
+                            vertical-stretch: 0;
+                            day-clicked(key) => { picker-day-clicked(key); }
+                        }
+                    }
+                }
+            }
+        }
+
+        if toast-visible: Rectangle {
+            x: 20px;
+            y: parent.height - 56px;
+            width: parent.width - 40px;
+            height: 40px;
+            background: bg;
+            border-width: 1px;
+            border-color: ink;
+            HorizontalLayout {
+                padding-left: 16px;
+                Text {
+                    text: toast-text;
+                    font-size: 16px;
+                    color: ink;
+                    vertical-alignment: center;
+                    overflow: elide;
+                }
+            }
+        }
+    }
+    }
+}

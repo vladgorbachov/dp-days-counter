@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256" role="img" aria-label="dp app icon">
+  <rect width="256" height="256" fill="#F6F3EC"/>
+  <!-- d: ring + right stem -->
+  <circle cx="90" cy="124" r="40" fill="#111110"/>
+  <circle cx="90" cy="124" r="26" fill="#F6F3EC"/>
+  <rect x="118" y="70" width="14" height="108" fill="#111110"/>
+  <!-- p: ring + descending stem -->
+  <circle cx="176" cy="124" r="40" fill="#111110"/>
+  <circle cx="176" cy="124" r="26" fill="#F6F3EC"/>
+  <rect x="136" y="84" width="14" height="116" fill="#111110"/>
+</svg>

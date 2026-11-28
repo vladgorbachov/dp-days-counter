@@ -8,6 +8,7 @@ yarn-error.log*
 dist/
 build/
 *.tsbuildinfo
+apps/native/target/
 
 # Electron
 apps/desktop/release/
@@ -63,4 +64,4 @@ jspm_packages/
 
 # WPF project files (keeping only Electron version)
 DPDaysCounterWPF/
-DP_Counter/ 
+DP_Counter/ apps/native/release/*.exe
