@@ -1,67 +1,13 @@
-# Dependencies
-node_modules/
-npm-debug.log*
-yarn-debug.log*
-yarn-error.log*
-
-# Build outputs
-dist/
-build/
-*.tsbuildinfo
+# Rust build output
 apps/native/target/
 
-# Electron
-apps/desktop/release/
-apps/desktop/dist/
+# Release binary (attach to the GitHub Release instead)
+apps/native/release/*.exe
 
-# Test results and reports
-apps/desktop/test-results/
-apps/desktop/playwright-report/
-
-# IDE
+# OS / IDE
+.DS_Store
+Thumbs.db
 .vscode/
 .idea/
 *.swp
-*.swo
-
-# OS
-.DS_Store
-Thumbs.db
-
-# Logs
-logs
 *.log
-
-# Runtime data
-pids
-*.pid
-*.seed
-*.pid.lock
-
-# Coverage directory used by tools like istanbul
-coverage/
-
-# nyc test coverage
-.nyc_output
-
-# Dependency directories
-jspm_packages/
-
-# Optional npm cache directory
-.npm
-
-# Optional REPL history
-.node_repl_history
-
-# Output of 'npm pack'
-*.tgz
-
-# Yarn Integrity file
-.yarn-integrity
-
-# dotenv environment variables file
-.env
-
-# WPF project files (keeping only Electron version)
-DPDaysCounterWPF/
-DP_Counter/ apps/native/release/*.exe
