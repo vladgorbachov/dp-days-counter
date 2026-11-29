@@ -10,8 +10,8 @@ fn main() {
         res.set_icon(ico.to_str().unwrap());
         res.set("FileDescription", "DP Days Counter");
         res.set("ProductName", "DP Days Counter");
-        res.set("ProductVersion", "2.1.1");
-        res.set("FileVersion", "2.1.1");
+        res.set("ProductVersion", "2.1.2");
+        res.set("FileVersion", "2.1.2");
         res.set("CompanyName", "DeLion Software");
         res.set("LegalCopyright", "MIT");
         if let Err(err) = res.compile() {

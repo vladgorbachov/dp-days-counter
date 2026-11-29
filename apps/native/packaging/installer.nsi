@@ -1,9 +1,9 @@
-; Per-user NSIS installer for DP Days Counter 2.1.1.
+; Per-user NSIS installer for DP Days Counter 2.1.2.
 ; Swiss C dark: charcoal #322e28, cream #f6f3ec, dp mark, progress, live log.
 ; No taskkill / explorer.exe. Uninstall must not delete userData.
 
 !ifndef APP_VERSION
-  !define APP_VERSION "2.1.1"
+  !define APP_VERSION "2.1.2"
 !endif
 !ifndef DIST_DIR
   !define DIST_DIR "../target/x86_64-pc-windows-gnu/release"

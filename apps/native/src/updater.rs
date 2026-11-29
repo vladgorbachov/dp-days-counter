@@ -8,7 +8,7 @@ use std::path::{Path, PathBuf};
 pub const APP_VERSION: &str = env!("CARGO_PKG_VERSION");
 const OWNER: &str = "vladgorbachov";
 const REPO: &str = "dp-days-counter";
-const USER_AGENT: &str = "dp-days-counter/2.1.1";
+const USER_AGENT: &str = "dp-days-counter/2.1.2";
 
 #[derive(Debug, Clone)]
 pub struct CheckResult {
@@ -250,7 +250,7 @@ mod tests {
         assert!(version_newer("2.1.0", "2.0.0"));
         assert!(!version_newer("2.1.0", "2.1.0"));
         assert!(!version_newer("2.0.9", "2.1.0"));
-        assert!(version_newer("v2.1.1", "2.1.0"));
+        assert!(version_newer("v2.1.2", "2.1.0"));
     }
 
     #[test]
